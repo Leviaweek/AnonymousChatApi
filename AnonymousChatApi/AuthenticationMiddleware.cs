@@ -44,7 +44,6 @@ public class AuthenticationMiddleware
             {
                 if (_jwt.IsValid(token))
                 {
-                    Console.WriteLine("refresh valid");
                     var payload = JwtPayload.FromToken(token);
 
                     List<Claim> claims =

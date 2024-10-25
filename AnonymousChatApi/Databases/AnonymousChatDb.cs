@@ -204,21 +204,23 @@ public sealed class AnonymousChatDb(
 
     public async ValueTask<ChatDto> GetRandomChatAsync(long userId, CancellationToken cancellationToken)
     {
-        var random = new Random();
-
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var chatsWithoutUser = db.ChatUsers.Where(chatUser => chatUser.UserId != userId);
-        
-        var count = await chatsWithoutUser.CountAsync(cancellationToken: cancellationToken);
-        
-        if (count is 0)
-        {
-            var name = new Faker().Random.String(16);
-            return await AddChatAsync(name, cancellationToken);
-        }
-        var chatIndex = random.Next(count);
-        var chat = chatsWithoutUser.Skip(chatIndex).First().Chat;
+        var chat = await db.Chats
+            .FromSqlInterpolated($"""
+                                  
+                                              SELECT c.* 
+                                              FROM public."Chats" c
+                                              JOIN public."ChatUsers" cu ON c."Id" = cu."ChatId"
+                                              WHERE cu."UserId" != {userId}
+                                              GROUP BY c."Id"
+                                              ORDER BY RANDOM()
+                                              LIMIT 1
+                                          
+                                  """)
+            .AsNoTracking()
+            .Include(chat => chat.ChatUsers)
+            .FirstOrDefaultAsync(cancellationToken);
         
         ArgumentNullException.ThrowIfNull(chat);
         
@@ -276,10 +278,7 @@ public sealed class AnonymousChatDb(
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        var chats = db.ChatUsers
-            .Where(chatUser => chatUser.UserId == userId)
-            .Select(chatUser => chatUser.Chat)
-            .Include(chat => chat.ChatUsers);
+        var chats = db.Chats.Where(chat => chat.ChatUsers.Any(user => user.UserId == userId));
 
         return await chats.Select(chat => chat.ToDto()).ToListAsync(cancellationToken: cancellationToken);
     }

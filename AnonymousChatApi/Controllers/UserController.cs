@@ -62,7 +62,7 @@ public sealed class UserController(AnonymousChatDb db, Jwt<JwtPayload> jwt): Con
     }
 
     [HttpPost("refresh-access-token")]
-    public async Task<Results<Ok, BadRequest>> RefreshAccessTokenAsync(CancellationToken cancellationToken)
+    public async Task<Results<Ok<UserDto>, BadRequest>> RefreshAccessTokenAsync(CancellationToken cancellationToken)
     {
         var hasRefreshTokenValue = User.FindFirstValue(Constants.JwtHasRefreshTokenType);
         var userId = User.FindFirstValue(Constants.JwtUserIdClaimType);
@@ -95,7 +95,7 @@ public sealed class UserController(AnonymousChatDb db, Jwt<JwtPayload> jwt): Con
         
         HttpContext.Response.Cookies.Append(Constants.CookieAccessTokenString, accessToken,
             Options.Cookie(Constants.AccessTokenLifeTime, HttpContext.Request.IsHttps));
-        return TypedResults.Ok();
+        return TypedResults.Ok(user);
     }
     
     private string GetAccessToken(long id)
